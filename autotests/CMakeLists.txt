@@ -274,3 +274,8 @@ add_executable(tst_defaultsconf tst_defaultsconf.cpp)
 target_compile_definitions(tst_defaultsconf PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(tst_defaultsconf Qt6::Core Qt6::Test)
 add_test(NAME defaultsconf COMMAND tst_defaultsconf)
+
+add_executable(tst_httpmultipart tst_httpmultipart.cpp)
+target_include_directories(tst_httpmultipart PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(tst_httpmultipart Qt6::Core Qt6::Test OpenSSL::SSL OpenSSL::Crypto)
+add_test(NAME httpmultipart COMMAND tst_httpmultipart)

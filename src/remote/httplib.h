@@ -7755,28 +7755,42 @@ inline bool parse_multipart_boundary(const std::string &content_type,
   return !boundary.empty();
 }
 
+// FatRat local patch: the upstream version split each parameter on every '='
+// and kept only the last piece, and split on ';' inside quoted values, so a
+// file name such as "a_=_b.torrent" or "a;b.torrent" arrived truncated.
+// Parameters are now split on ';' outside double quotes, and each one on its
+// first '=' only.
 inline void parse_disposition_params(const std::string &s, Params &params) {
   std::set<std::string> cache;
-  split(s.data(), s.data() + s.size(), ';', [&](const char *b, const char *e) {
+
+  auto handle = [&](const char *b, const char *e) {
     std::string kv(b, e);
     if (cache.find(kv) != cache.end()) { return; }
     cache.insert(kv);
 
-    std::string key;
-    std::string val;
-    split(b, e, '=', [&](const char *b2, const char *e2) {
-      if (key.empty()) {
-        key.assign(b2, e2);
-      } else {
-        val.assign(b2, e2);
-      }
-    });
+    const auto eq = std::find(b, e, '=');
+    std::string key = trim_copy(std::string(b, eq));
+    std::string val = eq != e ? trim_copy(std::string(eq + 1, e)) : std::string();
 
     if (!key.empty()) {
-      params.emplace(trim_double_quotes_copy((key)),
-                     trim_double_quotes_copy((val)));
+      params.emplace(trim_double_quotes_copy(key),
+                     trim_double_quotes_copy(val));
     }
-  });
+  };
+
+  const char *beg = s.data();
+  const char *end = s.data() + s.size();
+  const char *start = beg;
+  bool quoted = false;
+  for (const char *p = beg; p != end; ++p) {
+    if (*p == '"') {
+      quoted = !quoted;
+    } else if (*p == ';' && !quoted) {
+      handle(start, p);
+      start = p + 1;
+    }
+  }
+  if (start != end) { handle(start, end); }
 }
 
 #ifdef CPPHTTPLIB_NO_EXCEPTIONS
